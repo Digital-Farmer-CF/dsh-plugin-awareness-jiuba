@@ -3129,7 +3129,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
     }
     async function api(route, body) {
       const res = await fetch(
-        new URL("/api/practice-garden/" + route, document.baseURI),
+        new URL("/api/practice-garden-jiuba/" + route, document.baseURI),
         body
           ? {
               method: "POST",
@@ -3418,7 +3418,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                       h("iframe", {
                         key: "s3d-" + templeRun,
                         className: "cf3dFrame",
-                        src: "/api/practice-garden/sanctuary/index.html?embed=dsh&edition=jiuba",
+                        src: "/api/practice-garden-jiuba/sanctuary/index.html?embed=dsh&edition=jiuba",
                         title: "尼泊尔贡噶寺 · 释迦牟尼佛殿",
                       }),
                     ),
@@ -3521,7 +3521,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
     return {
       inject: ["slots", "locale", "layout"],
       apply(ctx) {
-        const id = "practice-garden";
+        const id = "practice-garden-jiuba";
         ctx.slots.inject("main", () =>
           ctx.slots.register({ name: "main", key: id }, Panel),
         );
@@ -3530,8 +3530,8 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
             {
               name: "sidebar.panellist",
               id,
-              order: 44,
-              label: () => "清净园",
+              order: 46,
+              label: () => "清净园·九八",
             },
             Icon,
           ),
