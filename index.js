@@ -379,6 +379,7 @@ async function readLocalRelease(dir = pluginDir) {
       branch: UPDATE_BRANCH,
       version,
       buildTime: "",
+      notes: "",
       files: {},
     };
   }
@@ -423,6 +424,8 @@ export async function checkUpdate(dir = pluginDir) {
     latestVersion: remote.version || local.version || "1.0.0",
     currentBuildTime: local.buildTime || "",
     latestBuildTime: remote.buildTime || "",
+    currentNotes: typeof local.notes === "string" ? local.notes : "",
+    latestNotes: typeof remote.notes === "string" ? remote.notes : "",
     source,
     remote,
   };
@@ -489,6 +492,7 @@ export async function applyUpdate(dir = pluginDir) {
       alreadyLatest: false,
       updatedCount: staged.length - 1,
       version: remote.version || info.latestVersion,
+      notes: typeof remote.notes === "string" ? remote.notes : "",
       needsRestart: true,
     };
   } catch (e) {
@@ -559,9 +563,14 @@ export function apply(ctx, config = {}) {
           res.setHeader("Content-Type", "application/json; charset=utf-8");
           try {
             let result;
-            if (req.method === "GET" && route === "/counts")
-              result = await db.state();
-            else if (req.method === "GET" && route === "/update-check") {
+            if (req.method === "GET" && route === "/counts") {
+              const local = await readLocalRelease();
+              result = {
+                ...(await db.state()),
+                pluginVersion: local.version || "1.4.2",
+                pluginNotes: typeof local.notes === "string" ? local.notes : "",
+              };
+            } else if (req.method === "GET" && route === "/update-check") {
               const info = await checkUpdate();
               const { remote: _omit, ...safe } = info;
               result = safe;

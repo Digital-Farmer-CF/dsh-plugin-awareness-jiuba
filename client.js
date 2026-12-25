@@ -2055,6 +2055,8 @@ body[data-ds-dark-theme] .cf{--paper:#000;--ink:#f5f5f5;--muted:#aaa;--line:#2d2
 .cfUpdateBox{display:flex;flex-direction:column;gap:12px;margin-top:12px}
 .cfUpdateVer{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:14px;border:1px solid var(--line)}
 .cfUpdateMsg{font-size:13px;line-height:1.6;color:var(--ink)}
+.cfChangelog{padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(128,128,128,.06);font-size:13px;line-height:1.7;white-space:pre-wrap;color:var(--ink)}
+.cfChangelogHead{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
 .cfDialog::backdrop{background:#0007;backdrop-filter:blur(4px)}
 .cfDialog b{font-size:17px}.cfDialog .cfRow{flex-wrap:wrap}
 .cfKinds{margin-top:14px}.cfSummary{margin:12px 0}
@@ -3307,6 +3309,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
       const [templeRun, replayTemple] = R.useState(0);
       const [modulesOpen, setModulesOpen] = R.useState(false);
       const [updateOpen, setUpdateOpen] = R.useState(false);
+      const [whatsNew, setWhatsNew] = R.useState(null);
       const [updateState, setUpdateState] = R.useState({
         checking: false,
         applying: false,
@@ -3434,6 +3437,32 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
           return next;
         });
       }, [data?.date]);
+      R.useEffect(() => {
+        if (!data?.pluginVersion) return;
+        try {
+          const seenKey = "awareness.seenVersion.v1";
+          const seen = window.localStorage.getItem(seenKey);
+          if (seen && seen !== data.pluginVersion && data.pluginNotes) {
+            setWhatsNew({
+              version: data.pluginVersion,
+              notes: data.pluginNotes,
+            });
+          } else if (!seen) {
+            window.localStorage.setItem(seenKey, data.pluginVersion);
+          }
+        } catch {}
+      }, [data?.pluginVersion, data?.pluginNotes]);
+      const dismissWhatsNew = () => {
+        try {
+          if (whatsNew?.version) {
+            window.localStorage.setItem(
+              "awareness.seenVersion.v1",
+              whatsNew.version,
+            );
+          }
+        } catch {}
+        setWhatsNew(null);
+      };
       const clothes = useClothes();
       const writing = R.useRef(false),
         generation = R.useRef(0);
@@ -3888,24 +3917,58 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                         ),
                       ),
                       updateState.done
-                        ? div(
-                            "cfUpdateMsg",
-                            updateState.done.alreadyLatest
-                              ? "已经是最新版本，无需更新。"
-                              : "已更新到 v" +
-                                  updateState.done.version +
-                                  "（更新了 " +
-                                  updateState.done.updatedCount +
-                                  " 个文件）。完全退出并重新打开 DeepSeek Harness 即可生效，原有记录和设置已完整保留。",
+                        ? h(
+                            R.Fragment,
+                            null,
+                            div(
+                              "cfUpdateMsg",
+                              updateState.done.alreadyLatest
+                                ? "已经是最新版本，无需更新。"
+                                : "已更新到 v" +
+                                    updateState.done.version +
+                                    "（更新了 " +
+                                    updateState.done.updatedCount +
+                                    " 个文件）。完全退出并重新打开 DeepSeek Harness 即可生效，原有记录和设置已完整保留。",
+                            ),
+                            (updateState.done.notes ||
+                              updateState.info?.latestNotes) &&
+                              div(
+                                "cfChangelog",
+                                div("cfChangelogHead", "本次更新日志"),
+                                updateState.done.notes ||
+                                  updateState.info?.latestNotes,
+                              ),
                           )
                         : updateState.info?.hasUpdate
-                          ? div(
-                              "cfUpdateMsg",
-                              "发现新版本，点击下方按钮即可一键更新（无需卸载重装，不会影响你的本地记录）。",
+                          ? h(
+                              R.Fragment,
+                              null,
+                              div(
+                                "cfUpdateMsg",
+                                "发现新版本，点击下方按钮即可一键更新（无需卸载重装，不会影响你的本地记录）。",
+                              ),
+                              updateState.info?.latestNotes &&
+                                div(
+                                  "cfChangelog",
+                                  div("cfChangelogHead", "更新日志"),
+                                  updateState.info.latestNotes,
+                                ),
                             )
                           : !updateState.checking &&
                               !updateState.err &&
-                              div("cfUpdateMsg", "当前已是最新版本。"),
+                              h(
+                                R.Fragment,
+                                null,
+                                div("cfUpdateMsg", "当前已是最新版本。"),
+                                (updateState.info?.currentNotes ||
+                                  data?.pluginNotes) &&
+                                  div(
+                                    "cfChangelog",
+                                    div("cfChangelogHead", "当前版本更新日志"),
+                                    updateState.info?.currentNotes ||
+                                      data?.pluginNotes,
+                                  ),
+                              ),
                       updateState.err && div("cfError", updateState.err),
                       div(
                         "cfRow",
@@ -3929,6 +3992,29 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                               disabled: updateState.applying,
                             },
                           ),
+                      ),
+                    ),
+                  ),
+                whatsNew &&
+                  h(
+                    Dialog,
+                    {
+                      title: "已更新至 v" + whatsNew.version,
+                      close: dismissWhatsNew,
+                    },
+                    div(
+                      "cfUpdateBox",
+                      div(
+                        "cfChangelog",
+                        div("cfChangelogHead", "更新日志"),
+                        whatsNew.notes,
+                      ),
+                      div(
+                        "cfRow",
+                        small("所有本地记录与设置已自动保留"),
+                        button("知道了", dismissWhatsNew, {
+                          className: "cfWater",
+                        }),
                       ),
                     ),
                   ),
