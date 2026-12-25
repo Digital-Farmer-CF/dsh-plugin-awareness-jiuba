@@ -1,7 +1,7 @@
 {
-  "name": "dsh-plugin-practice-garden-jiuba",
+  "name": "dsh-plugin-awareness-1",
   "version": "1.2.0",
-  "description": "清净园（九八版）· 尼泊尔贡噶寺礼拜、九八陪伴、打卡像素森林与订阅挂历（DeepSeek Harness 插件）",
+  "description": "Awareness · 尼泊尔贡噶寺、每日日历、打卡森林与订阅挂历",
   "private": false,
   "license": "MIT",
   "type": "module",
