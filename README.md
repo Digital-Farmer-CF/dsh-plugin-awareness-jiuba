@@ -16,7 +16,7 @@
 打开 DeepSeek Harness **设置 → 插件 → 添加插件**：
 
 1. 在输入框粘贴本仓库地址：
-   `https://github.com/Digital-Farmer-CF/dsh-plugin-awareness-jiuba`
+   `https://github.com/Digital-Farmer-CF/dsh-plugin-awareness#jiuba`
 2. 点击 **安装**，完成后**重启 DeepSeek Harness**，左侧栏即可看到 **Awareness**。
 
 ## 开源协议
