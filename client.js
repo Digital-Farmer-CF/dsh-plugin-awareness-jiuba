@@ -2050,6 +2050,11 @@ body[data-ds-dark-theme] .cf{--paper:#000;--ink:#f5f5f5;--muted:#aaa;--line:#2d2
 .cfPresetChip{font-size:11.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
 .cfPresetChip:hover{color:var(--ink);border-color:var(--ink)}
 .cfPresetChip.isOn{border-color:var(--green);color:var(--green);font-weight:600}
+.cfUpdateBtn{position:relative;display:inline-flex;align-items:center;gap:5px}
+.cfUpdateDot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
+.cfUpdateBox{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.cfUpdateVer{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:14px;border:1px solid var(--line)}
+.cfUpdateMsg{font-size:13px;line-height:1.6;color:var(--ink)}
 .cfDialog::backdrop{background:#0007;backdrop-filter:blur(4px)}
 .cfDialog b{font-size:17px}.cfDialog .cfRow{flex-wrap:wrap}
 .cfKinds{margin-top:14px}.cfSummary{margin:12px 0}
@@ -3175,22 +3180,22 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
         ),
       );
     }
-    async function api(route, body) {
+    async function api(route, body, action = "water") {
       const res = await fetch(
         new URL("/api/awareness-jiuba/" + route, document.baseURI),
-        body
+        body !== undefined
           ? {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                "X-CF-Action": "water",
+                "X-CF-Action": action,
               },
               body: JSON.stringify(body),
             }
           : { cache: "no-store" },
       );
-      const value = await res.json();
-      if (!res.ok) throw Error(value.error || "读取失败");
+      const value = await res.json().catch(() => ({}));
+      if (!res.ok) throw Error(value.error || "操作失败");
       return value;
     }
     const cfModulesKey = "cf.modules.v2";
@@ -3301,6 +3306,48 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
       const [templeOpen, setTempleOpen] = R.useState(false);
       const [templeRun, replayTemple] = R.useState(0);
       const [modulesOpen, setModulesOpen] = R.useState(false);
+      const [updateOpen, setUpdateOpen] = R.useState(false);
+      const [updateState, setUpdateState] = R.useState({
+        checking: false,
+        applying: false,
+        info: null,
+        done: null,
+        err: "",
+      });
+      const checkForUpdate = R.useCallback(async () => {
+        setUpdateState((s) => ({ ...s, checking: true, err: "" }));
+        try {
+          const info = await api("update-check");
+          setUpdateState((s) => ({ ...s, checking: false, info }));
+        } catch (e) {
+          setUpdateState((s) => ({
+            ...s,
+            checking: false,
+            err: e.message || "检查更新失败",
+          }));
+        }
+      }, []);
+      const runUpdate = R.useCallback(async () => {
+        setUpdateState((s) => ({ ...s, applying: true, err: "" }));
+        try {
+          const done = await api("update-apply", {}, "update");
+          setUpdateState((s) => ({
+            ...s,
+            applying: false,
+            done,
+            info: s.info ? { ...s.info, hasUpdate: false } : s.info,
+          }));
+        } catch (e) {
+          setUpdateState((s) => ({
+            ...s,
+            applying: false,
+            err: e.message || "更新失败，请稍后重试",
+          }));
+        }
+      }, []);
+      R.useEffect(() => {
+        checkForUpdate();
+      }, [checkForUpdate]);
       const [modules, setModules] = R.useState(loadCfModules);
       const [themes, setThemes] = R.useState(loadTreeThemes);
       const [activePets, setActivePets] = R.useState(loadActivePetFlags);
@@ -3483,6 +3530,20 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
               "aria-haspopup": "dialog",
               "aria-label": "自定义显示模块",
             }),
+            button(
+              updateState.info?.hasUpdate
+                ? ["有更新", h("span", { key: "dot", className: "cfUpdateDot" })]
+                : "更新",
+              () => {
+                setUpdateOpen(true);
+                checkForUpdate();
+              },
+              {
+                className: "cfUpdateBtn",
+                "aria-haspopup": "dialog",
+                "aria-label": "检查并一键更新插件",
+              },
+            ),
             button(
               "刷新 ↻",
               () => {
@@ -3792,6 +3853,82 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                           className: "cfModRow",
                           "aria-pressed": modules.billCalendar,
                         },
+                      ),
+                    ),
+                  ),
+                updateOpen &&
+                  h(
+                    Dialog,
+                    {
+                      title: "检查更新",
+                      close: () => setUpdateOpen(false),
+                    },
+                    div(
+                      "cfUpdateBox",
+                      div(
+                        "cfUpdateVer",
+                        div(
+                          "",
+                          h("strong", null, "当前版本"),
+                          small(
+                            "v" +
+                              (updateState.info?.currentVersion || "1.4.0"),
+                          ),
+                        ),
+                        div(
+                          { style: { textAlign: "right" } },
+                          h("strong", null, "最新版本"),
+                          small(
+                            updateState.checking
+                              ? "检查中…"
+                              : updateState.info
+                                ? "v" + updateState.info.latestVersion
+                                : "—",
+                          ),
+                        ),
+                      ),
+                      updateState.done
+                        ? div(
+                            "cfUpdateMsg",
+                            updateState.done.alreadyLatest
+                              ? "已经是最新版本，无需更新。"
+                              : "已更新到 v" +
+                                  updateState.done.version +
+                                  "（更新了 " +
+                                  updateState.done.updatedCount +
+                                  " 个文件）。完全退出并重新打开 DeepSeek Harness 即可生效，原有记录和设置已完整保留。",
+                          )
+                        : updateState.info?.hasUpdate
+                          ? div(
+                              "cfUpdateMsg",
+                              "发现新版本，点击下方按钮即可一键更新（无需卸载重装，不会影响你的本地记录）。",
+                            )
+                          : !updateState.checking &&
+                              !updateState.err &&
+                              div("cfUpdateMsg", "当前已是最新版本。"),
+                      updateState.err && div("cfError", updateState.err),
+                      div(
+                        "cfRow",
+                        button(
+                          updateState.checking ? "检查中…" : "重新检查",
+                          checkForUpdate,
+                          {
+                            disabled:
+                              updateState.checking || updateState.applying,
+                          },
+                        ),
+                        updateState.info?.hasUpdate &&
+                          !updateState.done &&
+                          button(
+                            updateState.applying
+                              ? "正在下载并校验…"
+                              : "一键更新",
+                            runUpdate,
+                            {
+                              className: "cfWater",
+                              disabled: updateState.applying,
+                            },
+                          ),
                       ),
                     ),
                   ),

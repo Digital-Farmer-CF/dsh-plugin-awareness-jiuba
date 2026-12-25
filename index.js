@@ -9,17 +9,18 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { extname, join, resolve, sep } from "node:path";
+import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import lunar from "lunar-javascript";
 
 export const name = "awareness-jiuba";
 export const inject = ["webServer"];
 
-const sanctuaryDir = resolve(
-  fileURLToPath(new URL("./sanctuary", import.meta.url)),
-);
+const pluginDir = resolve(fileURLToPath(new URL(".", import.meta.url)));
+const sanctuaryDir = resolve(pluginDir, "sanctuary");
+const UPDATE_REPO = "Digital-Farmer-CF/dsh-plugin-awareness";
+const UPDATE_BRANCH = "jiuba";
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -318,6 +319,182 @@ export function store(vault, dir) {
   return { state, water };
 }
 
+function sha256(buf) {
+  return createHash("sha256").update(buf).digest("hex");
+}
+
+function isAllowedUpdateFile(rel) {
+  if (typeof rel !== "string" || !rel || rel.startsWith("/") || rel.includes(".."))
+    return false;
+  if (
+    rel === "index.js" ||
+    rel === "client.js" ||
+    rel === "package.json" ||
+    rel === "cordis.patch.yml" ||
+    rel === "README.md" ||
+    rel === "LICENSE"
+  ) {
+    return true;
+  }
+  return rel.startsWith("sanctuary/") && /^[a-zA-Z0-9._/-]+$/.test(rel);
+}
+
+async function fetchWithTimeout(url, ms = 12000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchRepoFile(repo, branch, rel, bust = "") {
+  const q = bust ? `?t=${bust}` : "";
+  const urls = [
+    `https://raw.githubusercontent.com/${repo}/${branch}/${rel}${q}`,
+    `https://cdn.jsdelivr.net/gh/${repo}@${branch}/${rel}${q}`,
+  ];
+  let lastErr;
+  for (const url of urls) {
+    try {
+      const buf = await fetchWithTimeout(url);
+      return { buf, source: url.includes("jsdelivr") ? "jsdelivr" : "github" };
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw new Conflict("无法连接更新源，请检查网络后重试" + (lastErr ? "" : ""));
+}
+
+async function readLocalRelease(dir = pluginDir) {
+  const raw = await optional(join(dir, "release.json"));
+  if (!raw) {
+    const pkgRaw = await optional(join(dir, "package.json"));
+    const version = pkgRaw ? JSON.parse(pkgRaw).version || "0.0.0" : "0.0.0";
+    return {
+      repo: UPDATE_REPO,
+      branch: UPDATE_BRANCH,
+      version,
+      buildTime: "",
+      files: {},
+    };
+  }
+  return JSON.parse(raw);
+}
+
+export async function checkUpdate(dir = pluginDir) {
+  const local = await readLocalRelease(dir);
+  const repo = local.repo || UPDATE_REPO;
+  const branch = local.branch || UPDATE_BRANCH;
+  const { buf, source } = await fetchRepoFile(repo, branch, "release.json", String(Date.now()));
+  const remote = JSON.parse(buf.toString("utf8"));
+  if (!remote || typeof remote !== "object" || !remote.files || typeof remote.files !== "object") {
+    throw new Conflict("远端更新清单格式异常");
+  }
+  let changed = 0;
+  for (const [rel, expectedHash] of Object.entries(remote.files)) {
+    if (!isAllowedUpdateFile(rel)) continue;
+    const full = resolve(dir, rel);
+    if (!full.startsWith(dir + sep)) continue;
+    try {
+      const cur = await readFile(full);
+      if (sha256(cur) !== expectedHash) changed++;
+    } catch {
+      changed++;
+    }
+  }
+  const hasUpdate =
+    changed > 0 ||
+    remote.version !== local.version ||
+    (remote.buildTime && remote.buildTime !== local.buildTime);
+  return {
+    hasUpdate,
+    changedFiles: changed,
+    currentVersion: local.version || "1.0.0",
+    latestVersion: remote.version || local.version || "1.0.0",
+    currentBuildTime: local.buildTime || "",
+    latestBuildTime: remote.buildTime || "",
+    source,
+    remote,
+  };
+}
+
+let updateRunning = false;
+export async function applyUpdate(dir = pluginDir) {
+  if (updateRunning) throw new Conflict("正在更新中，请稍候");
+  updateRunning = true;
+  const staged = [];
+  try {
+    const info = await checkUpdate(dir);
+    if (!info.hasUpdate) {
+      return {
+        ok: true,
+        alreadyLatest: true,
+        updatedCount: 0,
+        version: info.currentVersion,
+        needsRestart: false,
+      };
+    }
+    const remote = info.remote;
+    const repo = remote.repo || UPDATE_REPO;
+    const branch = remote.branch || UPDATE_BRANCH;
+    const bust = String(Date.now());
+
+    // Download & verify SHA-256 for every changed file into temp files first
+    for (const [rel, expectedHash] of Object.entries(remote.files)) {
+      if (!isAllowedUpdateFile(rel)) {
+        throw new Conflict("更新清单包含非法路径：" + rel);
+      }
+      const dest = resolve(dir, rel);
+      if (!dest.startsWith(dir + sep)) {
+        throw new Conflict("更新路径越界");
+      }
+      try {
+        const cur = await readFile(dest);
+        if (sha256(cur) === expectedHash) continue;
+      } catch {}
+
+      const { buf } = await fetchRepoFile(repo, branch, rel, bust);
+      if (sha256(buf) !== expectedHash) {
+        throw new Conflict("文件校验未通过：" + rel);
+      }
+      await mkdir(dirname(dest), { recursive: true });
+      const tmp = dest + "." + randomUUID() + ".tmp";
+      await writeFile(tmp, buf, { mode: 0o644 });
+      staged.push({ tmp, dest });
+    }
+
+    // Also stage updated release.json
+    const relDest = join(dir, "release.json");
+    const relTmp = relDest + "." + randomUUID() + ".tmp";
+    await writeFile(relTmp, JSON.stringify(remote, null, 2) + "\n", { mode: 0o644 });
+    staged.push({ tmp: relTmp, dest: relDest });
+
+    // Atomically rename every staged file (safely breaks pnpm hardlinks!)
+    for (const item of staged) {
+      await rename(item.tmp, item.dest);
+    }
+
+    return {
+      ok: true,
+      alreadyLatest: false,
+      updatedCount: staged.length - 1,
+      version: remote.version || info.latestVersion,
+      needsRestart: true,
+    };
+  } catch (e) {
+    for (const item of staged) {
+      await unlink(item.tmp).catch(() => {});
+    }
+    throw e;
+  } finally {
+    updateRunning = false;
+  }
+}
+
 export function apply(ctx, config = {}) {
   const vault =
     (typeof config?.obsidianVault === "string" && config.obsidianVault.trim()) ||
@@ -378,7 +555,19 @@ export function apply(ctx, config = {}) {
             let result;
             if (req.method === "GET" && route === "/counts")
               result = await db.state();
-            else if (
+            else if (req.method === "GET" && route === "/update-check") {
+              const info = await checkUpdate();
+              const { remote: _omit, ...safe } = info;
+              result = safe;
+            } else if (
+              req.method === "POST" &&
+              route === "/update-apply" &&
+              req.headers["x-cf-action"] === "update" &&
+              (!req.headers["sec-fetch-site"] ||
+                req.headers["sec-fetch-site"] === "same-origin")
+            ) {
+              result = await applyUpdate();
+            } else if (
               req.method === "POST" &&
               route === "/water" &&
               req.headers["x-cf-action"] === "water" &&
