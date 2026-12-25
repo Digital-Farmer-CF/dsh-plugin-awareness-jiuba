@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: "dsh-plugin-awareness-1",
+  id: "dsh-plugin-awareness-jiuba",
   factory(require) {
     const R = require("react"),
       h = R.createElement;
@@ -1401,9 +1401,15 @@ window.__ModuleLoader__.load({
           ),
       );
     }
-    function TempleCard({ bows, enter }) {
+    function TempleCard({ bows, enter, hide }) {
       return div(
         "cfCard cfTempleCard",
+        hide &&
+          button("×", hide, {
+            className: "cfHideCardBtn",
+            title: "隐藏此卡片（可在顶部「模块」恢复）",
+            "aria-label": "隐藏尼泊尔贡噶寺卡片",
+          }),
         div(
           "cfRow",
           h("b", null, "尼泊尔贡噶寺"),
@@ -1590,7 +1596,7 @@ window.__ModuleLoader__.load({
       }
       return { cells, daysInMonth };
     }
-    function BillCalendarCard({ date }) {
+    function BillCalendarCard({ date, hide }) {
       const parsed = R.useMemo(() => {
         const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
         if (m) return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
@@ -1840,6 +1846,12 @@ window.__ModuleLoader__.load({
 
       return div(
         "cfBillCard",
+        hide &&
+          button("×", hide, {
+            className: "cfHideCardBtn",
+            title: "隐藏此卡片（可在顶部「模块」恢复）",
+            "aria-label": "隐藏订阅日历卡片",
+          }),
         div(
           "cfCalDeck",
           div(
@@ -2025,6 +2037,19 @@ body[data-ds-dark-theme] .cf{--paper:#000;--ink:#f5f5f5;--muted:#aaa;--line:#2d2
 .cfSwitch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--paper);transition:transform .18s ease}
 .cfSwitch.isOn{background:var(--green)}
 .cfSwitch.isOn::after{transform:translateX(16px)}
+.cfHideCardBtn{position:absolute;top:8px;right:8px;z-index:8;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;color:var(--muted);background:var(--paper);border:1px solid var(--line);opacity:0;transition:opacity .18s ease,color .15s ease,border-color .15s ease}
+.cfCard:hover .cfHideCardBtn,.cfBillCard:hover .cfHideCardBtn,.cfHideCardBtn:focus-visible{opacity:1}
+.cfHideCardBtn:hover{color:var(--ink);border-color:var(--ink)}
+.cfThemeEditBtn{font-size:12px;color:var(--muted);padding:2px 6px;border-radius:8px;margin-left:4px;opacity:.7;transition:opacity .15s,color .15s}
+.cfThemeEditBtn:hover{opacity:1;color:var(--ink)}
+.cfThemeBox{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;border:1px solid var(--line);margin-top:6px}
+.cfThemeBox input{border-radius:10px;border:1px solid var(--line);background:var(--paper);padding:7px 10px;font-size:13px;width:100%}
+.cfThemeRow{display:flex;gap:8px;align-items:center}
+.cfThemeRow input{flex:1}
+.cfPresetRow{display:flex;gap:5px;flex-wrap:wrap}
+.cfPresetChip{font-size:11.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.cfPresetChip:hover{color:var(--ink);border-color:var(--ink)}
+.cfPresetChip.isOn{border-color:var(--green);color:var(--green);font-weight:600}
 .cfDialog::backdrop{background:#0007;backdrop-filter:blur(4px)}
 .cfDialog b{font-size:17px}.cfDialog .cfRow{flex-wrap:wrap}
 .cfKinds{margin-top:14px}.cfSummary{margin:12px 0}
@@ -2396,7 +2421,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
         ? 4
         : (Math.imul(n, 0x9e3779b1) >>> 30) % 4;
     }
-    function Forest({ data, read, close, open, visit, bows, onBow }) {
+    function Forest({ data, read, close, open, visit, bows, onBow, themes }) {
       const [journey, replay] = R.useState(0);
       const [inHall, setInHall] = R.useState(false);
       const [hallMode, setHallMode] = R.useState("pets");
@@ -2406,8 +2431,9 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
         () => (read ? data.readDays.map((d, i) => [d, i + 1]) : data.history),
         [data, read],
       );
-      const step = read ? 30 : 1000,
-        unit = read ? "天" : "次",
+      const curTheme = read ? themes.read : themes.bow;
+      const step = curTheme.step,
+        unit = curTheme.unit,
         last = history.length - 1;
       const [frame, seek] = R.useState(null),
         [playing, play] = R.useState(false),
@@ -2606,8 +2632,8 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
         { title: "我的森林", close },
         div(
           "cfTabs cfKinds",
-          button("大礼拜", () => open(false), { "aria-pressed": !read }),
-          button("读书", () => open(true), { "aria-pressed": read }),
+          button(themes.bow.name, () => open(false), { "aria-pressed": !read }),
+          button(themes.read.name, () => open(true), { "aria-pressed": read }),
           button("进入大殿 ›", enterHall, {
             className: "cfHallBtn",
             "aria-label": "进入尼泊尔贡噶寺大殿",
@@ -2754,7 +2780,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
           ),
       );
     }
-    function TreeCard({ read = false, data, water, busy, open }) {
+    function TreeCard({ read = false, data, water, busy, open, theme, editTheme, hide }) {
       const [edit, toggle] = R.useState(false),
         [amount, change] = R.useState(""),
         [rain, splash] = R.useState(0);
@@ -2763,8 +2789,9 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
         change("");
       }, [data.date]);
       const total = read ? data.reading : data.total,
-        step = read ? 30 : 1000,
-        unit = read ? "天" : "次",
+        step = theme.step,
+        unit = theme.unit,
+        title = theme.name,
         done = read && data.read;
       const n = total % step,
         progress = total > 0 && !n ? 1 : n / step;
@@ -2781,9 +2808,23 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
       }
       return div(
         "cfCard " + (read ? "cfRead" : "cfBow"),
+        hide &&
+          button("×", hide, {
+            className: "cfHideCardBtn",
+            title: "隐藏此卡片（可在顶部「模块」恢复）",
+            "aria-label": "隐藏" + title + "卡片",
+          }),
         div(
           "cfRow",
-          h("b", null, read ? "读书" : "大礼拜"),
+          div(
+            "cfRow",
+            h("b", null, title),
+            editTheme &&
+              button("改主题", editTheme, {
+                className: "cfThemeEditBtn",
+                title: "自定义这棵树的主题名称与单位",
+              }),
+          ),
           button(
             total.toLocaleString("zh-CN") +
               " " +
@@ -2795,14 +2836,14 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
             {
               className: "cfStats",
               "aria-label":
-                (read ? "读书" : "大礼拜") +
+                title +
                 " · " +
                 total +
                 unit +
                 " · " +
                 Math.floor(total / step) +
                 " 棵，打开我的森林",
-              title: "我的森林 · " + (read ? "读书" : "大礼拜"),
+              title: "我的森林 · " + title,
             },
           ),
         ),
@@ -2813,9 +2854,9 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
             "",
             read
               ? done
-                ? "今天已读书"
+                ? "今天已完成" + title
                 : "今天还没记录"
-              : "今日 " + data.current + " 次",
+              : "今日 " + data.current + " " + unit,
             h(
               "div",
               {
@@ -2832,8 +2873,8 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
               className: "cfWater",
               disabled: busy || done,
               title: read
-                ? "记录今天已读书，每 30 天长成一棵树"
-                : "新增大礼拜次数，每 1,000 次长成一棵树",
+                ? "记录今天已完成" + title + "，每 " + step + " 天长成一棵树"
+                : "新增" + title + "，每 " + step + " " + unit + "长成一棵树",
             },
           ),
         ),
@@ -2849,7 +2890,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
               },
               div(
                 "cfRow",
-                h("b", null, "本次大礼拜"),
+                h("b", null, "本次" + title),
                 button(
                   "取消",
                   () => {
@@ -2861,11 +2902,11 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
               ),
               h("input", {
                 autoFocus: true,
-                "aria-label": "本次新增次数",
+                "aria-label": "本次新增数量",
                 inputMode: "numeric",
                 value: amount,
                 onChange: (e) => change(e.target.value),
-                placeholder: "填写本次新增次数",
+                placeholder: "填写本次新增" + unit + "数",
               }),
               small(
                 valid
@@ -2875,7 +2916,8 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                       amount +
                       " = " +
                       (data.current + Number(amount)) +
-                      " 次"
+                      " " +
+                      unit
                   : amount
                     ? "请填写正整数"
                     : "确认后将保存到本机记录（可选同步 Obsidian）",
@@ -3074,7 +3116,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
         window.localStorage.setItem(sharedPetsKey, JSON.stringify(merged));
       } catch {}
     }
-    function DateCard({ data, cheer, clothes, activePets, onTogglePet }) {
+    function DateCard({ data, cheer, clothes, activePets, onTogglePet, hide }) {
       const [pet, touch] = R.useState(null);
       R.useEffect(() => {
         if (cheer) touch({ who: 0 });
@@ -3089,6 +3131,12 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
       const shown = [0];
       return div(
         "cfCard cfDate",
+        hide &&
+          button("×", hide, {
+            className: "cfHideCardBtn",
+            title: "隐藏此卡片（可在顶部「模块」恢复）",
+            "aria-label": "隐藏每日日历卡片",
+          }),
         div(
           "cfRow",
           div(
@@ -3129,7 +3177,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
     }
     async function api(route, body) {
       const res = await fetch(
-        new URL("/api/awareness-1/" + route, document.baseURI),
+        new URL("/api/awareness-jiuba/" + route, document.baseURI),
         body
           ? {
               method: "POST",
@@ -3145,25 +3193,33 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
       if (!res.ok) throw Error(value.error || "读取失败");
       return value;
     }
-    const cfModulesKey = "cf.modules.v1";
+    const cfModulesKey = "cf.modules.v2";
     const defaultCfModules = {
+      temple: true,
       dailyDate: true,
-      practiceTree: true,
+      tree1: true,
+      tree2: true,
       billCalendar: true,
     };
     function loadCfModules() {
       try {
-        const raw = localStorage.getItem(cfModulesKey);
+        const raw =
+          localStorage.getItem(cfModulesKey) ||
+          localStorage.getItem("cf.modules.v1");
         if (!raw) return { ...defaultCfModules };
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object") return { ...defaultCfModules };
+        if (!parsed || typeof parsed !== "object")
+          return { ...defaultCfModules };
+        const legacyTrees =
+          typeof parsed.practiceTree === "boolean" ? parsed.practiceTree : true;
         return {
+          temple: typeof parsed.temple === "boolean" ? parsed.temple : true,
           dailyDate:
             typeof parsed.dailyDate === "boolean" ? parsed.dailyDate : true,
-          practiceTree:
-            typeof parsed.practiceTree === "boolean"
-              ? parsed.practiceTree
-              : true,
+          tree1:
+            typeof parsed.tree1 === "boolean" ? parsed.tree1 : legacyTrees,
+          tree2:
+            typeof parsed.tree2 === "boolean" ? parsed.tree2 : legacyTrees,
           billCalendar:
             typeof parsed.billCalendar === "boolean"
               ? parsed.billCalendar
@@ -3178,12 +3234,75 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
         localStorage.setItem(cfModulesKey, JSON.stringify(cfg));
       } catch {}
     }
+    const cfTreeThemesKey = "cf.treeThemes.v1";
+    const defaultTreeThemes = {
+      bow: { name: "大礼拜", unit: "次", step: 1000 },
+      read: { name: "读书", unit: "天", step: 30 },
+    };
+    const tree1Presets = [
+      { name: "大礼拜", unit: "次", step: 1000 },
+      { name: "念佛持咒", unit: "遍", step: 10000 },
+      { name: "运动健身", unit: "分钟", step: 600 },
+      { name: "专注学习", unit: "小时", step: 100 },
+      { name: "深蹲/俯卧撑", unit: "个", step: 1000 },
+    ];
+    const tree2Presets = [
+      { name: "读书", unit: "天", step: 30 },
+      { name: "早睡", unit: "天", step: 30 },
+      { name: "静坐冥想", unit: "天", step: 30 },
+      { name: "背单词", unit: "天", step: 30 },
+      { name: "日行一善", unit: "天", step: 30 },
+      { name: "练字", unit: "天", step: 30 },
+    ];
+    function loadTreeThemes() {
+      try {
+        const raw = localStorage.getItem(cfTreeThemesKey);
+        if (!raw)
+          return {
+            bow: { ...defaultTreeThemes.bow },
+            read: { ...defaultTreeThemes.read },
+          };
+        const p = JSON.parse(raw);
+        const norm = (v, fb, fixedUnit) => {
+          if (!v || typeof v !== "object") return { ...fb };
+          const nm =
+            typeof v.name === "string" && v.name.trim()
+              ? v.name.trim().slice(0, 12)
+              : fb.name;
+          const un = fixedUnit
+            ? fixedUnit
+            : typeof v.unit === "string" && v.unit.trim()
+              ? v.unit.trim().slice(0, 6)
+              : fb.unit;
+          const st = Math.max(
+            1,
+            Math.min(1000000, Math.floor(Number(v.step) || fb.step)),
+          );
+          return { name: nm, unit: un, step: st };
+        };
+        return {
+          bow: norm(p?.bow, defaultTreeThemes.bow, null),
+          read: norm(p?.read, defaultTreeThemes.read, "天"),
+        };
+      } catch {
+        return {
+          bow: { ...defaultTreeThemes.bow },
+          read: { ...defaultTreeThemes.read },
+        };
+      }
+    }
+    function saveTreeThemes(t) {
+      try {
+        localStorage.setItem(cfTreeThemesKey, JSON.stringify(t));
+      } catch {}
+    }
     function Panel() {
       const [inside, home] = R.useState(false);
       const [templeOpen, setTempleOpen] = R.useState(false);
       const [templeRun, replayTemple] = R.useState(0);
       const [modulesOpen, setModulesOpen] = R.useState(false);
       const [modules, setModules] = R.useState(loadCfModules);
+      const [themes, setThemes] = R.useState(loadTreeThemes);
       const [activePets, setActivePets] = R.useState(loadActivePetFlags);
       const togglePet = (id) => {
         setActivePets((prev) => {
@@ -3196,6 +3315,39 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
         setModules((prev) => {
           const next = { ...prev, [key]: !prev[key] };
           saveCfModules(next);
+          return next;
+        });
+      };
+      const hideModule = (key) => {
+        setModules((prev) => {
+          const next = { ...prev, [key]: false };
+          saveCfModules(next);
+          return next;
+        });
+      };
+      const updateTheme = (which, patch) => {
+        setThemes((prev) => {
+          const cur = prev[which];
+          const next = {
+            ...prev,
+            [which]: {
+              name:
+                typeof patch.name === "string"
+                  ? patch.name.slice(0, 12)
+                  : cur.name,
+              unit:
+                which === "read"
+                  ? "天"
+                  : typeof patch.unit === "string"
+                    ? patch.unit.slice(0, 6)
+                    : cur.unit,
+              step:
+                patch.step !== undefined
+                  ? Math.max(1, Math.min(1000000, Math.floor(Number(patch.step) || 1)))
+                  : cur.step,
+            },
+          };
+          saveTreeThemes(next);
           return next;
         });
       };
@@ -3343,16 +3495,18 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
           data
             ? div(
                 "cfGrid",
-                h(TempleCard, {
-                  bows,
-                  enter: () => {
-                    open(null);
-                    home(false);
-                    setModulesOpen(false);
-                    replayTemple((n) => n + 1);
-                    setTempleOpen(true);
-                  },
-                }),
+                modules.temple &&
+                  h(TempleCard, {
+                    bows,
+                    hide: () => hideModule("temple"),
+                    enter: () => {
+                      open(null);
+                      home(false);
+                      setModulesOpen(false);
+                      replayTemple((n) => n + 1);
+                      setTempleOpen(true);
+                    },
+                  }),
                 modules.dailyDate &&
                   h(DateCard, {
                     data,
@@ -3360,24 +3514,61 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                     clothes,
                     activePets,
                     onTogglePet: togglePet,
+                    hide: () => hideModule("dailyDate"),
                   }),
-                (modules.practiceTree || modules.billCalendar) &&
+                (modules.tree1 || modules.tree2 || modules.billCalendar) &&
                   div(
                     "cfBento" +
-                      (!modules.practiceTree || !modules.billCalendar
+                      ((!(modules.tree1 || modules.tree2) ||
+                        !modules.billCalendar)
                         ? " cfBentoSingle"
                         : "") +
-                      (modules.practiceTree && !modules.billCalendar
+                      (modules.tree1 && modules.tree2 && !modules.billCalendar
                         ? " cfBentoTreesOnly"
                         : ""),
-                    modules.practiceTree &&
+                    (modules.tree1 || modules.tree2) &&
                       div(
                         "cfBentoLeft",
-                        h(TreeCard, { data, water, busy, open }),
-                        h(TreeCard, { data, water, busy, open, read: true }),
+                        modules.tree1 &&
+                          h(TreeCard, {
+                            data,
+                            water,
+                            busy,
+                            open,
+                            theme: themes.bow,
+                            editTheme: () => setModulesOpen(true),
+                            hide: () => hideModule("tree1"),
+                          }),
+                        modules.tree2 &&
+                          h(TreeCard, {
+                            data,
+                            water,
+                            busy,
+                            open,
+                            read: true,
+                            theme: themes.read,
+                            editTheme: () => setModulesOpen(true),
+                            hide: () => hideModule("tree2"),
+                          }),
                       ),
                     modules.billCalendar &&
-                      h(BillCalendarCard, { date: data.date }),
+                      h(BillCalendarCard, {
+                        date: data.date,
+                        hide: () => hideModule("billCalendar"),
+                      }),
+                  ),
+                !modules.temple &&
+                  !modules.dailyDate &&
+                  !modules.tree1 &&
+                  !modules.tree2 &&
+                  !modules.billCalendar &&
+                  div(
+                    "cfCard cfTempleCard",
+                    small("所有卡片已隐藏，点击下方按钮可随时恢复。"),
+                    button("打开模块设置", () => setModulesOpen(true), {
+                      className: "cfWater",
+                      style: { alignSelf: "flex-start", marginTop: 12 },
+                    }),
                   ),
                 !inside &&
                   !templeOpen &&
@@ -3390,6 +3581,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                     read: forest,
                     bows,
                     onBow: recordBow,
+                    themes,
                     close: () => open(null),
                   }),
                 !inside &&
@@ -3418,7 +3610,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                       h("iframe", {
                         key: "s3d-" + templeRun,
                         className: "cf3dFrame",
-                        src: "/api/awareness-1/sanctuary/index.html?embed=dsh&edition=jiuba",
+                        src: "/api/awareness-jiuba/sanctuary/index.html?embed=dsh&edition=jiuba",
                         title: "尼泊尔贡噶寺 · 释迦牟尼佛殿",
                       }),
                     ),
@@ -3427,11 +3619,11 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                   h(
                     Dialog,
                     {
-                      title: "自定义显示模块",
+                      title: "模块与打卡树主题",
                       close: () => setModulesOpen(false),
                     },
                     small(
-                      "可自由选择保留或隐藏以下卡片，尼泊尔贡噶寺始终保留在顶部。",
+                      "点击开关可自由显示或隐藏任意卡片（也可直接点卡片右上角 × 隐藏）。",
                     ),
                     div(
                       "cfModList",
@@ -3439,32 +3631,150 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                         [
                           div(
                             "",
-                            h("strong", null, "每日日历与宠物喂食"),
-                            small("日期、农历、节日倒计时以及九八的食碗"),
+                            h("strong", null, "尼泊尔贡噶寺"),
+                            small("贡噶寺外景与释迦牟尼佛殿"),
                           ),
-                          div(
-                            "cfSwitch" + (modules.dailyDate ? " isOn" : ""),
-                          ),
+                          div("cfSwitch" + (modules.temple ? " isOn" : "")),
                         ],
-                        () => toggleModule("dailyDate"),
-                        { className: "cfModRow", "aria-pressed": modules.dailyDate },
+                        () => toggleModule("temple"),
+                        { className: "cfModRow", "aria-pressed": modules.temple },
                       ),
                       button(
                         [
                           div(
                             "",
-                            h("strong", null, "打卡树（大礼拜 & 读书）"),
-                            small("本地保存记录（可选同步 Obsidian），浇水养成像素森林"),
+                            h("strong", null, "每日日历与宠物喂食"),
+                            small("日期、农历、节日倒计时以及宠物食碗"),
                           ),
-                          div(
-                            "cfSwitch" + (modules.practiceTree ? " isOn" : ""),
-                          ),
+                          div("cfSwitch" + (modules.dailyDate ? " isOn" : "")),
                         ],
-                        () => toggleModule("practiceTree"),
+                        () => toggleModule("dailyDate"),
                         {
                           className: "cfModRow",
-                          "aria-pressed": modules.practiceTree,
+                          "aria-pressed": modules.dailyDate,
                         },
+                      ),
+                      button(
+                        [
+                          div(
+                            "",
+                            h("strong", null, "打卡树一 · " + themes.bow.name),
+                            small(
+                              "计次养成树（每 " +
+                                themes.bow.step +
+                                " " +
+                                themes.bow.unit +
+                                "长成一棵树）",
+                            ),
+                          ),
+                          div("cfSwitch" + (modules.tree1 ? " isOn" : "")),
+                        ],
+                        () => toggleModule("tree1"),
+                        { className: "cfModRow", "aria-pressed": modules.tree1 },
+                      ),
+                      div(
+                        "cfThemeBox",
+                        small("打卡树一主题（支持计次：次数 / 分钟 / 遍 / 小时）"),
+                        div(
+                          "cfPresetRow",
+                          ...tree1Presets.map((pr) =>
+                            button(
+                              pr.name,
+                              () => updateTheme("bow", pr),
+                              {
+                                key: pr.name,
+                                className:
+                                  "cfPresetChip" +
+                                  (themes.bow.name === pr.name ? " isOn" : ""),
+                              },
+                            ),
+                          ),
+                        ),
+                        div(
+                          "cfThemeRow",
+                          h("input", {
+                            value: themes.bow.name,
+                            placeholder: "自定义主题名",
+                            "aria-label": "打卡树一主题名称",
+                            onChange: (e) =>
+                              updateTheme("bow", { name: e.target.value }),
+                          }),
+                          h("input", {
+                            value: themes.bow.unit,
+                            placeholder: "单位",
+                            style: { maxWidth: 68 },
+                            "aria-label": "打卡树一单位",
+                            onChange: (e) =>
+                              updateTheme("bow", { unit: e.target.value }),
+                          }),
+                          h("input", {
+                            type: "number",
+                            min: 1,
+                            max: 1000000,
+                            value: themes.bow.step,
+                            style: { maxWidth: 92 },
+                            title: "每多少单位长成一棵树",
+                            "aria-label": "每棵树目标数量",
+                            onChange: (e) =>
+                              updateTheme("bow", { step: e.target.value }),
+                          }),
+                        ),
+                      ),
+                      button(
+                        [
+                          div(
+                            "",
+                            h("strong", null, "打卡树二 · " + themes.read.name),
+                            small(
+                              "按天打卡树（每 " +
+                                themes.read.step +
+                                " 天长成一棵树）",
+                            ),
+                          ),
+                          div("cfSwitch" + (modules.tree2 ? " isOn" : "")),
+                        ],
+                        () => toggleModule("tree2"),
+                        { className: "cfModRow", "aria-pressed": modules.tree2 },
+                      ),
+                      div(
+                        "cfThemeBox",
+                        small("打卡树二主题（每日打卡：读书 / 早睡 / 冥想等）"),
+                        div(
+                          "cfPresetRow",
+                          ...tree2Presets.map((pr) =>
+                            button(
+                              pr.name,
+                              () => updateTheme("read", pr),
+                              {
+                                key: pr.name,
+                                className:
+                                  "cfPresetChip" +
+                                  (themes.read.name === pr.name ? " isOn" : ""),
+                              },
+                            ),
+                          ),
+                        ),
+                        div(
+                          "cfThemeRow",
+                          h("input", {
+                            value: themes.read.name,
+                            placeholder: "自定义打卡主题",
+                            "aria-label": "打卡树二主题名称",
+                            onChange: (e) =>
+                              updateTheme("read", { name: e.target.value }),
+                          }),
+                          h("input", {
+                            type: "number",
+                            min: 1,
+                            max: 365,
+                            value: themes.read.step,
+                            style: { maxWidth: 92 },
+                            title: "每多少天长成一棵树",
+                            "aria-label": "每棵树目标天数",
+                            onChange: (e) =>
+                              updateTheme("read", { step: e.target.value }),
+                          }),
+                        ),
                       ),
                       button(
                         [
@@ -3521,7 +3831,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
     return {
       inject: ["slots", "locale", "layout"],
       apply(ctx) {
-        const id = "awareness-1";
+        const id = "awareness-jiuba";
         ctx.slots.inject("main", () =>
           ctx.slots.register({ name: "main", key: id }, Panel),
         );

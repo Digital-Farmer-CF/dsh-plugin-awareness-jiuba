@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import lunar from "lunar-javascript";
 
-export const name = "awareness-1";
+export const name = "awareness-jiuba";
 export const inject = ["webServer"];
 
 const sanctuaryDir = resolve(
@@ -33,7 +33,7 @@ const mimeTypes = {
 };
 
 const defaultHome = () =>
-  join(process.env.DSH_HOME || join(homedir(), ".dsh"), "awareness-1");
+  join(process.env.DSH_HOME || join(homedir(), ".dsh"), "awareness-jiuba");
 const today = () => new Date(Date.now() + 28800000).toISOString().slice(0, 10);
 
 class Conflict extends Error {}
@@ -324,7 +324,7 @@ export function apply(ctx, config = {}) {
     process.env.PRACTICE_GARDEN_VAULT ||
     "";
   const db = store(vault, defaultHome());
-  const prefix = "/api/awareness-1";
+  const prefix = "/api/awareness-jiuba";
   ctx.effect(
     () =>
       ctx.webServer.register({
@@ -411,6 +411,6 @@ export function apply(ctx, config = {}) {
           }
         },
       }),
-    "awareness-1",
+    "awareness-jiuba",
   );
 }

@@ -1,4 +1,4 @@
 - insert:
-    - id: awareness-1
-      name: dsh-plugin-awareness-1
+    - id: awareness-jiuba
+      name: dsh-plugin-awareness-jiuba
       config: {}
