@@ -394,6 +394,12 @@ export async function checkUpdate(dir = pluginDir) {
   if (!remote || typeof remote !== "object" || !remote.files || typeof remote.files !== "object") {
     throw new Conflict("远端更新清单格式异常");
   }
+  if (remote.branch !== UPDATE_BRANCH) {
+    throw new Conflict("更新分支不匹配，已自动拦截");
+  }
+  if (false) {
+    throw new Conflict("远端更新清单格式异常");
+  }
   let changed = 0;
   for (const [rel, expectedHash] of Object.entries(remote.files)) {
     if (!isAllowedUpdateFile(rel)) continue;
