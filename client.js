@@ -69,7 +69,7 @@ window.__ModuleLoader__.load({
         labels: ["紫色短袖", "小黄雨衣", "原样", "向日葵背带", "冬日围巾"],
       },
     ];
-    const outfitKey = "cf.cottage.clothes.v1";
+    const outfitKey = "awareness-jiuba.cottage.clothes.v1";
     function loadOutfits() {
       try {
         const saved = JSON.parse(window.localStorage.getItem(outfitKey));
@@ -458,7 +458,7 @@ window.__ModuleLoader__.load({
     };
     const dedication = "愿九八离苦得乐，究竟解脱。";
     const pathCenter = (y) => 200 + 8 * Math.sin((y - 123) / 21);
-    const bowKey = "cf.temple.bows.v1";
+    const bowKey = "awareness-jiuba.temple.bows.v1";
     const blessings = [
       "南无本师释迦牟尼佛",
       "愿消三障诸烦恼",
@@ -1483,8 +1483,8 @@ window.__ModuleLoader__.load({
         ),
       );
     }
-    const billsKey = "cf.bills.v3";
-    const legacyBillsKey = "cf.bills.v1";
+    const billsKey = "awareness-jiuba.bills.v1";
+    const legacyBillsKey = "awareness-jiuba.bills.v0";
     const officialBillIcons = {
       meituan: "data:image/webp;base64,UklGRnoEAABXRUJQVlA4IG4EAADwFgCdASpgAGAAPpFCm0klpCKhJzQMkLASCWYA0yFlfs2tG965Z7qCFk+3Gm8TbpneYD9S/SU6gD/EdTJ6Cf7AdbN5NerAsO/vfLXn6/5jzA/sHgD6ZvItjQOI7SpzTvNBGpo1rVobUsx+FOjbo32k69X8i0ECv1jt4HFyKcMV1iz5ukF1ZAloFMA8aGvi4zLB2n/YEh8VnkXRXGt7vpYkvraPb3/bxMNLRdm0Hv8PwMdEOBpGgLwI4NXXrW2tUAAA/vaqB73h/7zT/7mn+53DEZlhERcQCuKL+glPTh5dTM6y+DZh2olsmzn6a3t0CrIuKnwkBp9jZ+7Uh88zZpdd5Gj4P+di7VW3MX5OzHtnQIYg11gqdMNJev4OTKpM7mcYDHEZ7sfK9DK3Gm9SpfJ9dWPjff0VN0+LP6eY1HdmRb31a64hHHbMx8j/PBq7ODN3/4wmL1peJjsABXhWsZ7B/wxKOV4JR4LsqQe2rQYXvtWcX2psE8OhQ3IeI1XT/0pPNmwbcmx0GzcPIThcvWpGqujH/GiHQmwbAceaJelhx7uqHqgCxhXbb+2QjV/gtimILjaOLLCIDT4JhtjbbyoCgQjCZsDubqcZjYejR4lDtRdCc0Gu6EZs0IjIAuFZev/aiFNn3UeNr8b/57GhAdU7OAeYDsgTOe4Z/yyK0dapl6Nhpcjthw11XJMd3ki6d+C8y/6oKGDNDFAwtvOegzjRBrby37BBrzxnjktUM92hIve7cE/WOC1nwOcbTkPutwJscDrzQhO5l4b1Yl8UBa4UXpehyYmuy0u0WrJzWzDsCDwD+pOGj6fWfWK3m3xh4y8923mLnrCJ1+CLKiHaZbdKbMapdfyxKe8rX/bsYPQ0W++x2qP1WKKJR8+hm2RBmp3jSqgjITXxFwE6taOT7gIj95hYYCT6MzJZciOqZjai+nt5CEySXl/abYr4uHfL/1lQdL4199fnofx75XjJqLiMzKDl8wgOaSg//hxor81YZNNmRV+ljYjq4OgJo7pvXwB3EA3d5XxjHPJteM7/un4mdJ+C//0GzyMTJsuDG2k4INRWsysCFr//KcFxK9GHm60ulGBzPzNxS9y4t0SW5VAE1VyktBID5bJ1l93V1VfL4O99OwhdU/dcQtk8hsPwwAMqvCweqY+Lg5/RJZ1o1q28eDxYGYIzaQ3j5LVv6sqVyUKOhPYqdKfxRM3MIzkl2l50p+Qp++UcrGQf2GQQYoeLg7a5l6K2M02HyiNY/oziO5MzA5o7n+fTuBz7ADCPw23zUB0XxhbAVD8HGabvVRmmvvC/Zu/9GNKi1RlXBZ+tP/xYyzC9ZqJHJB5zdJ5TINiPSDm8oi91rasu4hDz0mhv3dkkh+V4IUgim5SgFktNoURtKsKxDzSQLb846up46D6fBD82+a22Z0hE7RaeGC70InR6fhGI/cNUBr2/73s7uigR+YiupLxSVNbbo5MQvSuR2ZQlDEiGC5lephZ8XmL7QP8EYPaXqgAbgAAAAAA=",
       douyin: "data:image/webp;base64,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",
@@ -1596,14 +1596,29 @@ window.__ModuleLoader__.load({
       }
       return { cells, daysInMonth };
     }
-    function BillCalendarCard({ date, hide }) {
+    function BillCalendarCard({ date, serverBills, onSaveBills, hide }) {
       const parsed = R.useMemo(() => {
         const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
         if (m) return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
         const now = new Date();
         return { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
       }, [date]);
-      const [bills, setBills] = R.useState(loadBills);
+      const [bills, setBills] = R.useState(() =>
+        Array.isArray(serverBills)
+          ? serverBills
+              .filter((x) => x && typeof x.name === "string" && x.name.trim())
+              .map(normalizeBill)
+          : loadBills(),
+      );
+      R.useEffect(() => {
+        if (Array.isArray(serverBills)) {
+          const normalized = serverBills
+            .filter((x) => x && typeof x.name === "string" && x.name.trim())
+            .map(normalizeBill);
+          setBills(normalized);
+          saveBills(normalized);
+        }
+      }, [serverBills]);
       const [view, setView] = R.useState(() => ({ y: parsed.y, m: parsed.m }));
       const [flip, setFlip] = R.useState(null);
       const [hoverBill, setHoverBill] = R.useState(null);
@@ -1830,6 +1845,7 @@ window.__ModuleLoader__.load({
             ? prev.map((x) => (x.id === item.id ? item : x))
             : [...prev, item];
           saveBills(next);
+          onSaveBills?.(next);
           return next;
         });
         setEditing(null);
@@ -1839,6 +1855,7 @@ window.__ModuleLoader__.load({
         setBills((prev) => {
           const next = prev.filter((x) => x.id !== id);
           saveBills(next);
+          onSaveBills?.(next);
           return next;
         });
         setEditing(null);
@@ -3200,7 +3217,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
       if (!res.ok) throw Error(value.error || "操作失败");
       return value;
     }
-    const cfModulesKey = "cf.modules.v2";
+    const cfModulesKey = "awareness-jiuba.modules.v2";
     const defaultCfModules = {
       temple: true,
       dailyDate: true,
@@ -3212,7 +3229,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
       try {
         const raw =
           localStorage.getItem(cfModulesKey) ||
-          localStorage.getItem("cf.modules.v1");
+          localStorage.getItem("awareness-jiuba.modules.v1");
         if (!raw) return { ...defaultCfModules };
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== "object")
@@ -3241,7 +3258,7 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
         localStorage.setItem(cfModulesKey, JSON.stringify(cfg));
       } catch {}
     }
-    const cfTreeThemesKey = "cf.treeThemes.v1";
+    const cfTreeThemesKey = "awareness-jiuba.treeThemes.v1";
     const defaultTreeThemes = {
       bow: { name: "大礼拜", unit: "次", step: 1000 },
       read: { name: "读书", unit: "天", step: 30 },
@@ -3644,6 +3661,10 @@ body[data-ds-dark-theme] .cfCalWire{background:linear-gradient(90deg,#303236,#67
                     modules.billCalendar &&
                       h(BillCalendarCard, {
                         date: data.date,
+                        serverBills: data.bills,
+                        onSaveBills: (list) => {
+                          api("bills", { bills: list }, "bills").catch(() => {});
+                        },
                         hide: () => hideModule("billCalendar"),
                       }),
                   ),

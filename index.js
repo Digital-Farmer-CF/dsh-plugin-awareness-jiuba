@@ -141,22 +141,75 @@ function readLocalBows(raw) {
   return obj;
 }
 
+function readLocalConfig(raw) {
+  if (raw === null) return {};
+  try {
+    const obj = JSON.parse(raw);
+    return obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {};
+  } catch {
+    return {};
+  }
+}
+
+function normalizeServerBills(rawList) {
+  if (!Array.isArray(rawList)) return null;
+  const out = [];
+  for (let i = 0; i < Math.min(rawList.length, 100); i++) {
+    const x = rawList[i];
+    if (!x || typeof x !== "object" || typeof x.name !== "string") continue;
+    const name = x.name.trim().slice(0, 40);
+    if (!name) continue;
+    out.push({
+      id: typeof x.id === "string" && x.id.trim() ? x.id.trim().slice(0, 64) : "b-" + i,
+      name,
+      day: Math.min(31, Math.max(1, Math.floor(Number(x.day) || 1))),
+      amount:
+        x.amount === "" || x.amount === null || x.amount === undefined
+          ? ""
+          : String(x.amount).slice(0, 24),
+      currency: x.currency === "$" ? "$" : "¥",
+      icon: typeof x.icon === "string" && x.icon.trim() ? x.icon.trim().slice(0, 24) : "other",
+    });
+  }
+  return out;
+}
+
+function readLocalBills(raw) {
+  if (raw === null) return null;
+  try {
+    return normalizeServerBills(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Storage engine:
  * - Zero external requirements by default: stores bowing counts in `<dir>/bows.json`.
- * - Optional Obsidian mode: if `vault` is set (via `PRACTICE_GARDEN_VAULT` env var or plugin config)
- *   AND `<vault>/Wiki/buddhism/大礼拜/每日记录` exists, reads & writes Obsidian markdown records seamlessly.
+ * - Optional Obsidian mode: if `vault` is set (via `PRACTICE_GARDEN_VAULT` env var, plugin config,
+ *   or local `<dir>/config.json` -> `obsidianVault`) AND `<vault>/Wiki/buddhism/大礼拜/每日记录` exists,
+ *   reads & writes Obsidian markdown records seamlessly.
  */
 export function store(vault, dir) {
-  const base = vault ? join(vault, "Wiki/buddhism/大礼拜") : null;
-  const folder = base ? join(base, "每日记录") : null;
   const cache = new Map();
   const room = join(dir, "cottage.json");
   const reading = join(dir, "reading.json");
   const bowsFile = join(dir, "bows.json");
+  const billsFile = join(dir, "bills.json");
+  const configFile = join(dir, "config.json");
 
-  async function useObsidian() {
-    return Boolean(folder && (await exists(folder)));
+  async function resolveObsidian() {
+    let activeVault = typeof vault === "string" ? vault.trim() : "";
+    if (!activeVault) {
+      const cfg = readLocalConfig(await optional(configFile));
+      if (typeof cfg.obsidianVault === "string" && cfg.obsidianVault.trim()) {
+        activeVault = cfg.obsidianVault.trim();
+      }
+    }
+    if (!activeVault) return null;
+    const base = join(activeVault, "Wiki/buddhism/大礼拜");
+    const folder = join(base, "每日记录");
+    return (await exists(folder)) ? { base, folder } : null;
   }
 
   async function scanLocal(date) {
@@ -173,7 +226,7 @@ export function store(vault, dir) {
     return { total, invalid: 0, current: daily.get(date) || 0, matches: [], daily };
   }
 
-  async function scanObsidian(date) {
+  async function scanObsidian(folder, date) {
     let total = 0;
     let invalid = 0;
     let current = 0;
@@ -203,9 +256,9 @@ export function store(vault, dir) {
 
   async function state() {
     const date = today();
-    const obsidianActive = await useObsidian();
-    const { total, invalid, current, daily } = obsidianActive
-      ? await scanObsidian(date)
+    const obs = await resolveObsidian();
+    const { total, invalid, current, daily } = obs
+      ? await scanObsidian(obs.folder, date)
       : await scanLocal(date);
     let sum = 0;
     const history = [...daily.keys()]
@@ -219,6 +272,7 @@ export function store(vault, dir) {
     } catch {
       layout = null;
     }
+    const bills = readLocalBills(await optional(billsFile));
     return {
       ...calendar(date),
       layout,
@@ -230,11 +284,24 @@ export function store(vault, dir) {
       invalid,
       read: days.has(date),
       reading: days.size,
-      storageMode: obsidianActive ? "obsidian" : "local",
+      bills,
+      storageMode: obs ? "obsidian" : "local",
     };
   }
 
   let pending = Promise.resolve();
+  function saveBills(rawList) {
+    const list = normalizeServerBills(rawList);
+    if (!list) throw new Conflict("账单格式有误");
+    const task = pending.then(async () => {
+      await mkdir(dir, { recursive: true });
+      const before = await optional(billsFile);
+      await save(billsFile, before, JSON.stringify(list, null, 2));
+    });
+    pending = task.catch(() => {});
+    return task;
+  }
+
   function water(body) {
     const task = pending.then(async () => {
       const date = today();
@@ -271,7 +338,8 @@ export function store(vault, dir) {
       if (body.kind !== "bow" || !Number.isSafeInteger(amount) || amount <= 0)
         throw new Conflict("请输入正整数");
 
-      if (!(await useObsidian())) {
+      const obs = await resolveObsidian();
+      if (!obs) {
         await mkdir(dir, { recursive: true });
         const before = await optional(bowsFile);
         const map = readLocalBows(before);
@@ -283,16 +351,16 @@ export function store(vault, dir) {
         return;
       }
 
-      const { current, matches } = await scanObsidian(date);
+      const { current, matches } = await scanObsidian(obs.folder, date);
       if (matches.length > 1)
         throw new Conflict("今天有多份记录，请先在 Obsidian 核对");
       if (body.expected !== current || !Number.isSafeInteger(current + amount))
         throw new Conflict("次数已变化或过大，请刷新核对");
-      const path = matches[0] || join(folder, date + ".md");
+      const path = matches[0] || join(obs.folder, date + ".md");
       const before = await optional(path);
       if ((before === null) !== !matches.length)
         throw new Conflict("当天文件已变化，请核对原笔记");
-      const templatePath = join(base, "每日记录模板.md");
+      const templatePath = join(obs.base, "每日记录模板.md");
       const fallbackTemplate = `---\n记录日期: ${date}\n完成次数: 0\n---\n`;
       const rawTemplate = (await optional(templatePath)) ?? fallbackTemplate;
       const text = before ?? rawTemplate.replaceAll("{{日期}}", date);
@@ -316,7 +384,7 @@ export function store(vault, dir) {
     return task;
   }
 
-  return { state, water };
+  return { state, water, saveBills };
 }
 
 function sha256(buf) {
@@ -567,7 +635,7 @@ export function apply(ctx, config = {}) {
               const local = await readLocalRelease();
               result = {
                 ...(await db.state()),
-                pluginVersion: local.version || "1.4.2",
+                pluginVersion: local.version || "1.4.3",
                 pluginNotes: typeof local.notes === "string" ? local.notes : "",
               };
             } else if (req.method === "GET" && route === "/update-check") {
@@ -582,6 +650,22 @@ export function apply(ctx, config = {}) {
                 req.headers["sec-fetch-site"] === "same-origin")
             ) {
               result = await applyUpdate();
+            } else if (
+              req.method === "POST" &&
+              route === "/bills" &&
+              req.headers["x-cf-action"] === "bills" &&
+              req.headers["content-type"] === "application/json" &&
+              (!req.headers["sec-fetch-site"] ||
+                req.headers["sec-fetch-site"] === "same-origin")
+            ) {
+              let body = "";
+              for await (const chunk of req) {
+                body += chunk;
+                if (body.length > 32768) throw new Conflict("账单数据过长");
+              }
+              const parsed = JSON.parse(body);
+              await db.saveBills(parsed?.bills);
+              result = { ok: true };
             } else if (
               req.method === "POST" &&
               route === "/water" &&
@@ -615,6 +699,6 @@ export function apply(ctx, config = {}) {
           }
         },
       }),
-    "awareness-jiuba",
+    "awareness",
   );
 }
